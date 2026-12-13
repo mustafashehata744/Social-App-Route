@@ -33,6 +33,23 @@ function usePages<T extends { _id: string }>(read: (page: number, signal: AbortS
 function More({ w, next, loading, load }: { w: Copy; next: number | null; loading: boolean; load: (page: number) => void }) {
   return next ? <button className="secondary more" disabled={loading} onClick={() => load(next)}>{loading ? w.loading : w.loadMore}</button> : null
 }
+function FeedPager({ w, next, loading, load, error }: { w: Copy; next: number | null; loading: boolean; load: (page: number) => void; error: unknown }) {
+  const sentinel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const marker = sentinel.current
+    if (!marker || !next || loading || error || !('IntersectionObserver' in window)) return
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        observer.disconnect()
+        load(next)
+      }
+    }, { rootMargin: '200px 0px' })
+    observer.observe(marker)
+    return () => observer.disconnect()
+  }, [next, loading, load, error])
+  if (!next) return null
+  return <div ref={sentinel} className="feed-pager"><More w={w} next={next} loading={loading} load={load}/></div>
+}
 function Composer({ w, initial = '', editing = false, kind, save, cancel }: { w: Copy; initial?: string; editing?: boolean; kind: 'post' | 'comment'; save: (text: string, image?: File) => Promise<unknown>; cancel?: () => void }) {
   const [text,setText] = useState(initial)
   const [file,setFile] = useState<File>()
@@ -100,7 +117,7 @@ export function Feed({ w,lang }: Localized) {
     {list.loading && !list.items.length && <Loading w={w}/>}<ErrorBox error={list.error} w={w} retry={() => list.load(list.items.length ? list.next ?? 1 : 1)}/>
     {!list.loading && !list.error && !list.items.length && <Empty>{w.noFeed}</Empty>}
     <div className="feed-posts">{list.items.map(post => <PostItem key={post._id} post={post} w={w} lang={lang} changed={() => list.load()} deleted={() => list.load()}/>)}</div>
-    <More w={w} next={list.next} loading={list.loading} load={list.load}/>
+    <FeedPager w={w} next={list.next} loading={list.loading} load={list.load} error={list.error}/>
   </section>
 }
 function CommentItem({ w, lang, comment, post, changed }: Localized & { comment: Comment; post: Post; changed: () => void }) {
