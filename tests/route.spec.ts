@@ -5,7 +5,7 @@ import { resolve } from 'node:path'
 import { readFile } from 'node:fs/promises'
 
 const API = 'https://route-posts.routemisr.com'
-const fixtureUser = { _id:'me', name:'منى عادل', username:'mona', email:'mona@example.com' }
+const fixtureUser = { _id:'me', name:'أحمد محمد', username:'ahmed_mohamed', email:'ahmed@example.com' }
 const other = { _id:'other', name:'نورا حسن', username:'noura' }
 const timestamp = '2026-12-11T11:12:00.000Z'
 const image = 'https://images.example.com/courtyard.jpg'
@@ -47,10 +47,10 @@ async function fixture(page: Page) {
       expect(method).toBe('POST'); expect(req.headers().authorization).toBeUndefined()
       const body = req.postDataJSON()
       if (path.endsWith('signup')) {
-        expect(body).toEqual({name:'Mona Adel',username:'mona',email:'mona@example.com',dateOfBirth:'2000-01-01',gender:'female',password:testPassword,rePassword:testPassword})
+        expect(body).toEqual({name:'Ahmed Mohamed',username:'ahmed_mohamed',email:'ahmed@example.com',dateOfBirth:'2000-01-01',gender:'male',password:testPassword,rePassword:testPassword})
         return ok({token,user:fixtureUser})
       }
-      expect(body.login).toBe('mona@example.com')
+      expect(body.login).toBe('ahmed@example.com')
       return body.password === password ? ok({token,user:fixtureUser}) : err(401,'incorrect email or password')
     }
     if (req.headers().authorization !== `Bearer ${token}`) return err(401,'token not provided')
@@ -111,7 +111,7 @@ async function fixture(page: Page) {
 }
 async function english(page: Page) { await page.addInitScript(() => localStorage.setItem('saha.language','en')) }
 async function login(page: Page, password = testPassword) {
-  await page.getByLabel('Email or phone number',{exact:true}).fill('mona@example.com')
+  await page.getByLabel('Email or phone number',{exact:true}).fill('ahmed@example.com')
   await page.getByLabel('Password',{exact:true}).fill(password)
   await page.getByRole('button',{name:'Log in',exact:true}).click()
 }
@@ -124,8 +124,8 @@ async function accessible(page: Page) {
 test('signup, feed paging, post/comment CRUD, profile and password rotation', async ({page}) => {
   const exceptions: Error[] = []; page.on('pageerror',e=>exceptions.push(e))
   await fixture(page); await english(page); await page.goto('/#/signup')
-  await page.getByLabel('Full name').fill('Mona Adel'); await page.getByLabel('Username').fill('mona')
-  await page.getByLabel('Email').fill('mona@example.com'); await page.getByLabel('Date of birth').fill('2000-01-01'); await page.getByLabel('Gender').selectOption('female')
+  await page.getByLabel('Full name').fill('Ahmed Mohamed'); await page.getByLabel('Username').fill('ahmed_mohamed')
+  await page.getByLabel('Email').fill('ahmed@example.com'); await page.getByLabel('Date of birth').fill('2000-01-01'); await page.getByLabel('Gender').selectOption('male')
   await page.getByLabel('Password',{exact:true}).fill(testPassword); await page.getByLabel('Confirm password').fill(testPassword)
   await page.getByRole('button',{name:'Create account'}).click(); await expect(page.getByRole('heading',{name:'What’s on your mind?',exact:true})).toBeVisible()
   await expect(page.locator('.feed-posts article').nth(2)).toBeVisible()
@@ -148,7 +148,7 @@ test('signup, feed paging, post/comment CRUD, profile and password rotation', as
   const foreign = page.getByRole('article').filter({hasText:'من وسط البلد النهارده.'}); await expect(foreign.getByRole('button',{name:'Edit'})).toHaveCount(0)
   const like = foreign.getByRole('button',{name:/^Like \d/}); await like.click(); await expect(like).toHaveAttribute('aria-pressed','true'); await like.click(); await expect(like).toHaveAttribute('aria-pressed','false')
   await foreign.getByRole('link',{name:/Comments/}).click(); await page.getByRole('button',{name:'Load more'}).click(); await expect(page.getByText('تعليق 11')).toBeVisible()
-  await page.getByRole('navigation').getByRole('link',{name:'Your profile'}).click(); await expect(page.getByRole('heading',{name:'منى عادل'})).toBeVisible()
+  await page.getByRole('navigation').getByRole('link',{name:'Your profile'}).click(); await expect(page.getByRole('heading',{name:'أحمد محمد'})).toBeVisible()
   await page.getByRole('link',{name:'Change password'}).click(); await page.getByLabel('Current password').fill(testPassword)
   await page.getByLabel('New password',{exact:true}).fill(newTestPassword); await page.getByLabel('Confirm new password').fill(newTestPassword)
   await page.getByRole('button',{name:'Save changes'}).click(); await expect(page.getByText('Password changed.')).toBeVisible()
@@ -230,7 +230,7 @@ test('saved posts, repost, likes list, replies, people, notices and profile imag
   await post.getByRole('link',{name:/Comments/}).click(); const comment=page.getByRole('listitem').filter({hasText:'الصورة دي من فين؟'})
   await comment.getByRole('button',{name:'Replies'}).click(); await comment.getByRole('textbox',{name:'Reply'}).fill('A reply from the test')
   await comment.getByRole('button',{name:'Reply',exact:true}).click(); await expect(page.getByText('A reply from the test')).toBeVisible()
-  await page.getByRole('link',{name:'People',exact:true}).click(); await page.getByRole('link',{name:'نورا حسن'}).click()
+  await page.getByRole('link',{name:'People you may know',exact:true}).click(); await page.getByRole('link',{name:'نورا حسن'}).click()
   await page.getByRole('button',{name:'Follow',exact:true}).click(); await expect(page.getByRole('button',{name:'Unfollow'})).toBeVisible()
   await page.getByRole('navigation').getByRole('link',{name:'Notifications'}).click(); await expect(page.getByRole('heading',{name:'Notifications (1)'})).toBeVisible()
   await page.getByRole('button',{name:'Mark all as read'}).click(); await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible()

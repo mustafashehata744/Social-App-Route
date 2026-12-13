@@ -51,7 +51,7 @@ export function AuthPage({ mode, lang, w, toggle }: { mode:'login'|'signup'; lan
         {expired && !signup && <p className="message" role="status">{w.expired}</p>}
         <form className="form" onSubmit={submit}>
           {signup && <div className="field-pair"><Field label={w.name}><input name="name" required minLength={2} maxLength={60} autoComplete="name" placeholder={w.nameExample}/></Field><Field label={w.username}><input name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" autoComplete="username" dir="ltr" placeholder={w.userExample}/></Field></div>}
-          <Field label={signup ? w.email : w.identifier}><input type={signup ? "email" : "text"} name={signup ? "email" : "login"} required autoComplete={signup ? "email" : "username"} autoCapitalize="none" spellCheck={false} placeholder="mona@example.com" dir="ltr" /></Field>
+          <Field label={signup ? w.email : w.identifier}><input type={signup ? "email" : "text"} name={signup ? "email" : "login"} required autoComplete={signup ? "email" : "username"} autoCapitalize="none" spellCheck={false} placeholder="ahmed@example.com" dir="ltr" /></Field>
           {signup && <div className="field-pair"><Field label={w.birth}><input type="date" name="dateOfBirth" min={minDate} max={new Date().toISOString().slice(0,10)} autoComplete="bday" aria-describedby="date-example" required /><small id="date-example" className="field-example">{w.dateExample}</small></Field><Field label={w.gender}><select name="gender" required defaultValue=""><option value="" disabled>{w.genderExample}</option><option value="female">{w.female}</option><option value="male">{w.male}</option></select></Field></div>}
           <Field label={w.password}><input type="password" name="password" autoComplete={signup ? 'new-password' : 'current-password'} aria-describedby={signup ? 'password-hint' : undefined} placeholder={signup ? w.passwordExample : undefined} required dir="ltr" /></Field>
           {signup && <><p className="hint" id="password-hint">{w.passwordHint}</p><Field label={w.confirm}><input type="password" name="rePassword" autoComplete="new-password" placeholder={w.passwordExample} required dir="ltr" /></Field></>}
@@ -60,7 +60,7 @@ export function AuthPage({ mode, lang, w, toggle }: { mode:'login'|'signup'; lan
           <button className="primary auth-submit" disabled={busy}>{busy ? w.saving : signup ? w.signup : w.login}<ArrowUpRight size={17} aria-hidden="true" /></button>
         </form>
         <div className="switch-account"><Link to={signup ? '/login' : '/signup'} state={location.state}>{signup ? `${w.haveAccount} ${w.login}` : w.createNow}</Link></div>
-        {!signup && <p className="copyright muted">{w.copyright}</p>}
+        {!signup && <p className="copyright muted">{w.copyright.split(" © ")[0]} <bdi dir="ltr">© {w.copyright.split(" © ")[1]}</bdi></p>}
       </section>
       <aside className="auth-side"><div className="side-note"><h2>{w.sideTitle}</h2><p>{w.sideText}</p></div><div className="auth-drawing" aria-hidden="true"><div className="drawing-top"><span/><span/><span/></div><div className="drawing-grid"><div><Image size={64} strokeWidth={1.25}/></div><div><Aperture size={28} strokeWidth={1.35}/></div><div><MessageCircle size={34} strokeWidth={1.35}/></div></div><div className="drawing-lines"><span/><span/></div></div></aside>
     </main>
