@@ -1,38 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Grid2X2, Heart, ImagePlus, MessageCircle, LockKeyhole, Plus, ArrowLeft, FileText } from 'lucide-react'
-import { commentPath, commentsPath, getComments, getPosts, httpsImage, messageBody, postPath, request } from './api'
-import type { Comment, Likes, Page, Post } from './api'
+import { Bookmark, Repeat2, Grid2X2, Heart, ImagePlus, MessageCircle, LockKeyhole, Plus, ArrowLeft, FileText } from 'lucide-react'
+import { commentPath, commentsPath, getComments, getPosts, httpsImage, messageBody, postPath, readPage, request } from './api'
+import type { Comment, Likes, Post, User } from './api'
 import { Avatar, Confirm, Empty, ErrorBox, Loading, Media, Stamp } from './ui'
+import { PhotoForm } from './social'
+import { More, usePages } from './paging'
 import { useSession } from './session'
 import type { Copy, Lang } from './words'
 
 type Localized = { w: Copy; lang: Lang }
-function usePages<T extends { _id: string }>(read: (page: number, signal: AbortSignal) => Promise<Page<T>>) {
-  const [items, setItems] = useState<T[]>([])
-  const [next, setNext] = useState<number | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<unknown>(null)
-  const call = useRef<AbortController | null>(null)
-  const load = useCallback(async (page = 1) => {
-    call.current?.abort()
-    const controller = new AbortController()
-    call.current = controller
-    setError(null); setLoading(true)
-    try {
-      const result = await read(page, controller.signal)
-      if (controller.signal.aborted) return
-      setItems(previous => page === 1 ? result.items : [...new Map([...previous, ...result.items].map(item => [item._id,item])).values()]); setNext(result.next)
-    } catch (e) { if (!controller.signal.aborted) setError(e) }
-    finally { if (!controller.signal.aborted) setLoading(false) }
-  }, [read])
-  useEffect(() => { void load(); return () => call.current?.abort() }, [load])
-  return { items, next, loading, error, load }
-}
-function More({ w, next, loading, load }: { w: Copy; next: number | null; loading: boolean; load: (page: number) => void }) {
-  return next ? <button className="secondary more" disabled={loading} onClick={() => load(next)}>{loading ? w.loading : w.loadMore}</button> : null
-}
 function FeedPager({ w, next, loading, load, error }: { w: Copy; next: number | null; loading: boolean; load: (page: number) => void; error: unknown }) {
   const sentinel = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -50,7 +28,7 @@ function FeedPager({ w, next, loading, load, error }: { w: Copy; next: number | 
   if (!next) return null
   return <div ref={sentinel} className="feed-pager"><More w={w} next={next} loading={loading} load={load}/></div>
 }
-function Composer({ w, initial = '', editing = false, kind, save, cancel }: { w: Copy; initial?: string; editing?: boolean; kind: 'post' | 'comment'; save: (text: string, image?: File) => Promise<unknown>; cancel?: () => void }) {
+function Composer({ w, initial = '', editing = false, kind, reply = false, save, cancel }: { w: Copy; initial?: string; editing?: boolean; kind: 'post' | 'comment'; reply?: boolean; save: (text: string, image?: File) => Promise<unknown>; cancel?: () => void }) {
   const [text,setText] = useState(initial)
   const [file,setFile] = useState<File>()
   const [fileMessage,setFileMessage] = useState('')
@@ -69,7 +47,7 @@ function Composer({ w, initial = '', editing = false, kind, save, cancel }: { w:
     catch (e) { setError(e) } finally { setBusy(false) }
   }
   return <form className={`composer ${isPost ? 'post-composer' : 'comment-composer'}`} onSubmit={submit}>
-    <textarea ref={textField} aria-label={isPost ? w.postText : w.commentText} placeholder={isPost ? w.writePost : w.writeComment} dir="auto" rows={isPost ? 3 : 2} value={text} onChange={e => setText(e.target.value)} />
+    <textarea ref={textField} aria-label={isPost ? w.postText : reply ? w.reply : w.commentText} placeholder={isPost ? w.writePost : reply ? w.writeReply : w.writeComment} dir="auto" rows={isPost ? 3 : 2} value={text} onChange={e => setText(e.target.value)} />
     {fileMessage && <p className="message problem" role="alert">{fileMessage}</p>}<ErrorBox error={error} w={w}/>
     <div className="composer-bottom">
       {isPost && <div className="attachment"><label className="file-button"><ImagePlus size={19} aria-hidden="true"/>{file ? w.changePhoto : w.addPhoto}<input ref={fileInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={e => {
@@ -78,7 +56,7 @@ function Composer({ w, initial = '', editing = false, kind, save, cancel }: { w:
         if (pick.size > 4 * 1024 * 1024) { e.target.value=''; setFileMessage(w.imageSize); return }
         setFile(pick)
       }}/></label>{file && <button type="button" className="text-button" aria-label={w.removePhoto} title={w.removePhoto} onClick={() => { setFile(undefined); if (fileInput.current) fileInput.current.value='' }}><bdi>{file.name}</bdi> ×</button>}</div>}
-      <div className="actions">{cancel && <button type="button" className="secondary" onClick={cancel} disabled={busy}>{w.cancel}</button>}<button className="primary" disabled={busy}>{busy ? w.saving : editing ? w.save : isPost ? w.publish : w.sendComment}</button></div>
+      <div className="actions">{cancel && <button type="button" className="secondary" onClick={cancel} disabled={busy}>{w.cancel}</button>}<button className="primary" disabled={busy}>{busy ? w.saving : editing ? w.save : isPost ? w.publish : reply ? w.reply : w.sendComment}</button></div>
     </div>
   </form>
 }
@@ -100,6 +78,38 @@ function LikeButton({ record, path, w, lang }: Localized & { record: Likes; path
   }
   return <><button className="like-button" type="button" aria-pressed={liked} aria-label={`${w.like} ${new Intl.NumberFormat(lang).format(count)}`} title={liked ? w.unlike : w.like} disabled={busy} onClick={toggle}><Heart size={19} fill={liked ? 'currentColor' : 'none'} aria-hidden="true"/><span>{new Intl.NumberFormat(lang).format(count)}</span></button><ErrorBox error={error} w={w}/></>
 }
+function PostExtras({ post, w, lang }: Localized & { post: Post }) {
+  const { token } = useSession()
+  const [saved, setSaved] = useState<boolean>()
+  const [busy, setBusy] = useState(false)
+  const [panel, setPanel] = useState<'share' | 'likes' | null>(null)
+  const [error, setError] = useState<unknown>(null)
+  const [shared, setShared] = useState(false)
+  const path = postPath(post._id)
+  async function save() {
+    setBusy(true); setError(null)
+    try { const result = await request<{ bookmarked?: boolean }>(`${path}/bookmark`, {token,method:'PUT'}); setSaved(result.data?.bookmarked ?? !(saved ?? post.bookmarked)) }
+    catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  async function share(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); setBusy(true); setError(null)
+    try { await request(`${path}/share`, {token,method:'POST',body:{body:String(new FormData(e.currentTarget).get('body') ?? '').trim()}}); setPanel(null); setShared(true) }
+    catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  return <><div className="extra-actions"><button className="like-button" type="button" onClick={save} disabled={busy} aria-pressed={Boolean(saved ?? post.bookmarked)} aria-label={w.savePost} title={w.savePost}><Bookmark size={18} fill={(saved ?? post.bookmarked) ? 'currentColor' : 'none'} aria-hidden="true"/></button><button type="button" className="like-button" title={w.sharePost} aria-label={w.sharePost} aria-expanded={panel === 'share'} onClick={() => setPanel(panel === 'share' ? null : 'share')}><Repeat2 size={20} aria-hidden="true"/></button><button type="button" className="text-button" aria-expanded={panel === 'likes'} onClick={() => setPanel(panel === 'likes' ? null : 'likes')}>{w.seeLikes}</button></div>
+    {panel === 'share' && <form className="composer" onSubmit={share}><textarea name="body" aria-label={w.shareHint} placeholder={w.shareHint} rows={2}/><button className="primary" disabled={busy}>{w.sharePost}</button></form>}
+    {panel === 'likes' && <WhoLiked path={path} w={w} lang={lang}/>}{shared && <p className="message success" role="status">{w.shared}</p>}<ErrorBox w={w} error={error}/></>
+}
+function WhoLiked({ path, w }: Localized & { path: string }) {
+  const {token} = useSession()
+  const read = useCallback((page: number, signal: AbortSignal) => readPage<User>(`${path}/likes`,'likes',token,page,signal),[path,token])
+  const list = usePages(read)
+  return <section className="mini-list" aria-label={w.seeLikes}>
+    {list.loading && <Loading w={w}/>}<ErrorBox w={w} error={list.error} retry={() => list.load(list.next ?? 1)}/>
+    {!list.loading && !list.error && !list.items.length && <Empty>{w.noLikes}</Empty>}
+    {list.items.map(person => <Link key={person._id} to={`/people/${encodeURIComponent(person._id)}`}><Avatar user={person}/><bdi>{person.name}</bdi></Link>)}<More w={w} next={list.next} loading={list.loading} load={list.load}/>
+  </section>
+}
 function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized & { post: Post; detail?: boolean; changed: () => void; deleted: () => void }) {
   const { token,user } = useSession()
   const [edit,setEdit] = useState(false)
@@ -113,7 +123,7 @@ function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized
     catch (e) { setError(e) } finally { setDeleting(false) }
   }
   return <article className="post" aria-label={detail ? w.detail : w.openPost}>
-    <header className="post-head"><Avatar user={post.user}/><div className="post-by"><strong><bdi>{post.user?.name || w.unknown}</bdi></strong><Stamp value={post.createdAt} lang={lang}/></div>
+    <header className="post-head"><Avatar user={post.user}/><div className="post-by"><strong>{post.user?._id ? <Link className="author-link" to={mine ? "/profile" : `/people/${encodeURIComponent(post.user._id)}`}><bdi>{post.user.name}</bdi></Link> : w.unknown}</strong><Stamp value={post.createdAt} lang={lang}/></div>
       {mine && !edit && <div className="post-tools"><button className="text-button" onClick={() => setEdit(true)}>{w.edit}</button><button className="text-button deletion" onClick={() => { setError(null); setConfirm(true) }}>{w.delete}</button></div>}
     </header>
     {edit ? <Composer w={w} initial={post.body} kind="post" editing cancel={() => setEdit(false)} save={async (text, file) => {
@@ -122,18 +132,22 @@ function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized
       await request(postPath(post._id), { token, method:'PUT', body }); setEdit(false); changed()
     }}/> : <><Media src={post.image} alt={w.postImage}/>{post.body && <p className="post-text" dir="auto">{post.body}</p>}</>}
     <div className="post-reactions"><LikeButton record={post} path={postPath(post._id)} w={w} lang={lang}/>{!detail && <Link className="comment-link" to={`/posts/${encodeURIComponent(post._id)}`}><MessageCircle size={19} aria-hidden="true"/>{w.comments}<span>{new Intl.NumberFormat(lang).format(post.commentsCount ?? post.comments?.length ?? 0)}</span></Link>}</div>
+    {post.sharedPost?._id && <Link className="back" to={`/posts/${encodeURIComponent(post.sharedPost._id)}`}>{w.sharedPost}</Link>}
+    <PostExtras post={post} w={w} lang={lang}/>
     {confirm && <Confirm title={w.deletePost} w={w} busy={deleting} error={error} onCancel={() => setConfirm(false)} onConfirm={remove}/>}
   </article>
 }
 export function Feed({ w,lang }: Localized) {
   const { token } = useSession()
   const [compose,setCompose] = useState(false)
-  const read = useCallback((page: number, signal: AbortSignal) => getPosts(token,page,false,signal),[token])
+  const [tab, setTab] = useState<'all'|'following'|'saved'>('all')
+  const read = useCallback((page: number, signal: AbortSignal) => tab==='saved' ? readPage<Post>('/users/bookmarks','bookmarks',token,page,signal) : tab==='following' ? readPage<Post>('/posts/feed?only=following','posts',token,page,signal) : getPosts(token,page,false,signal),[token,tab])
   const list = usePages(read)
   return <section className="feed"><h1>{w.feed}</h1><div className="feed-toolbar"><div><strong>{w.allPosts}</strong> <span>{w.feedNote}</span></div><button className="primary" type="button" onClick={() => setCompose(v => !v)} aria-expanded={compose}><Plus size={17} aria-hidden="true"/>{w.newPost}</button></div>
+    <div className="feed-tabs">{([['all',w.allPosts],['following',w.following],['saved',w.saved]] as const).map(([key,label]) => <button key={key} className="text-button" aria-pressed={tab===key} onClick={() => setTab(key)}>{label}</button>)}</div>
     {compose && <Composer w={w} kind="post" cancel={() => setCompose(false)} save={async (text,file) => { await request('/posts',{token,method:'POST',body:messageBody('body',text,file)}); setCompose(false); await list.load() }}/>}
     {list.loading && !list.items.length && <Loading w={w}/>}<ErrorBox error={list.error} w={w} retry={() => list.load(list.items.length ? list.next ?? 1 : 1)}/>
-    {!list.loading && !list.error && !list.items.length && <Empty>{w.noFeed}</Empty>}
+    {!list.loading && !list.error && !list.items.length && <Empty>{tab==='saved' ? w.noSaved : tab==='following' ? w.noFollowing : w.noFeed}</Empty>}
     <div className="feed-posts">{list.items.map(post => <PostItem key={post._id} post={post} w={w} lang={lang} changed={() => list.load()} deleted={() => list.load()}/>)}</div>
     <FeedPager w={w} next={list.next} loading={list.loading} load={list.load} error={list.error}/>
   </section>
@@ -147,6 +161,7 @@ function CommentItem({ w, lang, comment, post, changed }: Localized & { comment:
   const mine = Boolean(user?._id && user._id === comment.commentCreator?._id)
   const canDelete = mine || Boolean(user?._id && user._id === post.user?._id)
   const path = commentPath(post._id,comment._id)
+  const [showReplies,setShowReplies] = useState(false)
   async function remove() {
     setBusy(true); setError(null)
     try { await request(path,{token,method:'DELETE'}); setConfirm(false); changed() }
@@ -155,8 +170,28 @@ function CommentItem({ w, lang, comment, post, changed }: Localized & { comment:
   return <li className="comment"><Avatar user={comment.commentCreator}/><div className="comment-body"><div className="comment-meta"><strong><bdi>{comment.commentCreator?.name || w.unknown}</bdi></strong><Stamp value={comment.createdAt} lang={lang}/></div>
     {edit ? <Composer w={w} initial={comment.content} kind="comment" editing cancel={() => setEdit(false)} save={async text => {await request(path,{token,method:'PUT',body:messageBody('content',text)}); setEdit(false);changed()}}/> : <><p dir="auto">{comment.content}</p><Media src={comment.image} alt={w.commentImage}/></>}
     {!edit && <div className="comment-actions"><LikeButton record={comment} path={path} w={w} lang={lang}/>{canDelete && <>{mine && <button className="text-button" onClick={() => setEdit(true)}>{w.edit}</button>}<button className="text-button deletion" onClick={() => {setError(null);setConfirm(true)}}>{w.delete}</button></>}</div>}
+    <button className="text-button" onClick={() => setShowReplies(v=>!v)} aria-expanded={showReplies}>{w.replies}{comment.repliesCount ? ` (${comment.repliesCount})` : ""}</button>
+    {showReplies && <Replies w={w} path={path} lang={lang} post={post}/>}
     {confirm && <Confirm title={w.deleteComment} w={w} busy={busy} error={error} onCancel={() => setConfirm(false)} onConfirm={remove}/>}
   </div></li>
+}
+function Replies({ w, lang, path, post }: Localized & { path: string; post: Post }) {
+  const {token,user}=useSession()
+  const read=useCallback((page:number,signal:AbortSignal)=>readPage<Comment>(`${path}/replies`,'replies',token,page,signal),[path,token])
+  const list=usePages(read)
+  return <section className="mini-list" aria-label={w.replies}>
+    <Composer w={w} kind="comment" reply save={async text=>{await request(`${path}/replies`,{token,method:'POST',body:messageBody('content',text)});await list.load()}}/>
+    <ErrorBox w={w} error={list.error} retry={()=>list.load(list.next ?? 1)}/>{list.loading&&<Loading w={w}/>}
+    <ul className="comment-list">{list.items.map(item=><li className="comment" key={item._id}><Avatar user={item.commentCreator}/><div className="comment-body"><strong><bdi>{item.commentCreator?.name || w.unknown}</bdi></strong><p dir="auto">{item.content}</p><Media src={item.image} alt={w.commentImage}/><div className="comment-actions"><LikeButton w={w} lang={lang} path={commentPath(post._id,item._id)} record={item}/>{item.commentCreator?._id===user?._id&&<ReplyEdit w={w} path={commentPath(post._id,item._id)} item={item} reload={()=>list.load()}/>}</div></div></li>)}</ul>
+    <More w={w} next={list.next} loading={list.loading} load={list.load}/>
+  </section>
+}
+function ReplyEdit({w,path,item,reload}:{w:Copy;path:string;item:Comment;reload:()=>void}) {
+  const {token}=useSession()
+  const [editing,setEditing]=useState(false),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState<unknown>(null)
+  return <>{editing ? <Composer w={w} kind="comment" reply initial={item.content} editing cancel={()=>setEditing(false)} save={async text=>{await request(path,{token,method:'PUT',body:messageBody('content',text)});setEditing(false);reload()}}/> : <><button className="text-button" onClick={()=>setEditing(true)}>{w.edit}</button><button className="text-button deletion" onClick={()=>setConfirm(true)}>{w.delete}</button></>}
+    {confirm&&<Confirm w={w} title={w.deleteComment} busy={busy} error={error} onCancel={()=>{setError(null);setConfirm(false)}} onConfirm={async()=>{setBusy(true);try{await request(path,{token,method:'DELETE'});setConfirm(false);reload()}catch(e){setError(e)}finally{setBusy(false)}}}/>}
+  </>
 }
 function PostComments({ post,w,lang }: Localized & { post: Post }) {
   const { token } = useSession()
@@ -191,6 +226,7 @@ export function Profile({ w }: { w: Copy }) {
   const read = useCallback((page: number, signal: AbortSignal) => getPosts(token,page,true,signal),[token])
   const list = usePages(read)
   return <section className="profile"><h1>{w.profile}</h1><div className="profile-intro"><Avatar user={user ?? undefined} size="large"/><div><h2><bdi>{user?.name}</bdi></h2>{user?.username && <p><bdi>@{user.username}</bdi></p>}</div><Link to="/settings/password" className="secondary"><LockKeyhole size={16} aria-hidden="true"/>{w.settings}</Link></div>
+    <PhotoForm w={w}/>
     <h2 className="grid-title"><Grid2X2 size={17} aria-hidden="true"/>{w.myPosts}</h2>
     <ErrorBox error={list.error} w={w} retry={() => list.load(list.items.length ? list.next ?? 1 : 1)}/>{list.loading && !list.items.length && <Loading w={w}/>}{!list.loading && !list.error && !list.items.length && <Empty>{w.noProfile}</Empty>}
     <div className="profile-grid">{list.items.map(post => <Link key={post._id} to={`/posts/${encodeURIComponent(post._id)}`} aria-label={`${w.openPost}: ${post.body?.trim().slice(0,60) || w.postImage}`}>{httpsImage(post.image) ? <Media src={post.image} alt={w.postImage}/> : <><FileText size={17} aria-hidden="true"/><span dir="auto">{post.body}</span></>}</Link>)}</div><More w={w} next={list.next} loading={list.loading} load={list.load}/>

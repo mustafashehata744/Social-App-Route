@@ -3,8 +3,8 @@ export const sessionKey = 'saha.session'
 
 export type User = { _id: string; name: string; username?: string; photo?: string; email?: string; createdAt?: string }
 export type Likes = { likes?: (string | { _id: string })[]; likesCount?: number }
-export type Post = Likes & { _id: string; user?: User; body?: string; image?: string; createdAt?: string; commentsCount?: number; comments?: unknown[] }
-export type Comment = Likes & { _id: string; commentCreator?: User; content?: string; image?: string; createdAt?: string }
+export type Post = Likes & { _id: string; user?: User; body?: string; image?: string; createdAt?: string; commentsCount?: number; comments?: unknown[]; bookmarked?: boolean; sharedPost?: Post }
+export type Comment = Likes & { _id: string; commentCreator?: User; repliesCount?: number; content?: string; image?: string; createdAt?: string }
 type Result<T> = { success: boolean; message?: string; errors?: unknown; data: T; meta?: { pagination?: { nextPage?: number | null } } }
 export type Page<T> = { items: T[]; next: number | null }
 export class ApiError extends Error {
@@ -47,3 +47,8 @@ export function messageBody(field: 'body' | 'content', text: string, image?: Fil
   return body
 }
 export const httpsImage = (url?: string) => url?.startsWith('https://') ? url : undefined
+
+export async function readPage<T>(path: string, key: string, token: string, page: number, signal?: AbortSignal): Promise<Page<T>> {
+  const result = await request<Record<string, T[]>>(`${path}${path.includes('?') ? '&' : '?'}${query(page)}`, { token, signal })
+  return { items: result.data[key], next: result.meta?.pagination?.nextPage ?? null }
+}

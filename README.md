@@ -20,7 +20,7 @@ Vite prints the local address. `npm run build` type-checks and builds `dist/`. I
 - Edit or delete your posts and comments. Route also allows the post owner to delete comments on that post.
 - The language switch remembers Arabic or English. On a phone, navigation moves to the bottom.
 
-The app calls the real [Route Posts API](https://route-posts.routemisr.com/). It handles top-level comments. Threaded replies, likes and messaging are outside this assignment. The account session lasts for the current tab; this is a course project, not a production service.
+The app calls the real [Route Posts API](https://route-posts.routemisr.com/). The feed loads the next page as you scroll, with a button as a fallback. Extra features include post and comment likes, saved posts, reposts, threaded replies, following, people suggestions, notifications, and profile photo uploads. Direct messages are not included. The account session lasts for the current tab; this is a course project, not a production service.
 
 ## Where to change things
 

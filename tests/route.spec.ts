@@ -13,7 +13,7 @@ const testPassword = 'Fixture!2026' // Contract test only; no account uses this 
 const newTestPassword = 'NewFixture!2026'
 const screenshotPath = (name: string) => resolve('docs/screenshots',`${name}.png`)
 
-type Post = { _id: string; user: typeof fixtureUser | typeof other; body: string; image?: string; commentsCount: number; createdAt: string }
+type Post = { _id: string; user: typeof fixtureUser | typeof other; body: string; image?: string; commentsCount: number; bookmarked?: boolean; createdAt: string }
 type Comment = { _id: string; content: string; commentCreator: typeof fixtureUser | typeof other; createdAt: string }
 const fields = (route: Route, key: string) => {
   const body = route.request().postData() || ''
@@ -26,6 +26,9 @@ async function fixture(page: Page) {
   let createdCommentId = 0
   let failFeed = false
   let liked = false
+  let following = false
+  let notices = [{_id:"notice1", type:"Follow", actor:other, isRead:false}]
+  const replies: Comment[] = []
   const posts: Post[] = [
     {_id:'courtyard',user:other,body:'من وسط البلد النهارده. النور نازل على السلم بشكل حلو.',image,commentsCount:11,createdAt:timestamp},
     {_id:'notes',user:fixtureUser,body:'بقالي فترة بجرّب أصوّر الشارع الصبح. الشارع بيبقى هادي أوي قبل ما المحلات تفتح.',commentsCount:0,createdAt:timestamp},
@@ -56,6 +59,15 @@ async function fixture(page: Page) {
       expect(req.postDataJSON()).toEqual({password:testPassword,newPassword:newTestPassword})
       password = newTestPassword; token = 'rotated-fixture-token'; return ok({token})
     }
+    if (path === '/users/bookmarks') return ok({bookmarks:posts.filter(p=>p.bookmarked)},null)
+    if (path === '/users/suggestions') return ok({suggestions:[other]},null)
+    if (path === '/users/other/profile') return ok({user:other,isFollowing:following})
+    if (path === '/users/other/posts') return ok({posts:posts.filter(p=>p.user._id===other._id)},null)
+    if (path === '/users/other/follow' && method==='PUT') {following=!following;return ok({isFollowing:following})}
+    if (path === '/users/upload-photo' && method==='PUT') {expect(req.postData()).toContain('name="photo"');return ok()}
+    if (path === '/notifications') return ok({notifications:url.searchParams.get('unread')==='true' ? notices.filter(n=>!n.isRead) : notices},null)
+    if (path === '/notifications/unread-count') return ok({unreadCount:notices.filter(n=>!n.isRead).length})
+    if (path.startsWith('/notifications/') && method==='PATCH') {notices=notices.map(n=>({...n,isRead:true}));return ok()}
     const pageNum = Number(url.searchParams.get('page') || 1)
     if ((path === '/posts' || path === '/posts/feed') && method === 'GET') {
       if (failFeed) { failFeed=false; return err(503,'unavailable') }
@@ -75,6 +87,9 @@ async function fixture(page: Page) {
       if (method === 'PUT') {post.body=fields(route,'body');return ok({post})}
       if (method === 'DELETE') {posts.splice(posts.indexOf(post),1);return ok()}
     }
+    if (parts[3] === 'bookmark' && method === 'PUT') {post.bookmarked=!post.bookmarked;return ok({bookmarked:post.bookmarked})}
+    if (parts[3] === 'share' && method === 'POST') {expect(req.postDataJSON().body).toBe('A short note');return ok()}
+    if (parts[3] === 'likes' && method === 'GET') return ok({likes:liked?[fixtureUser]:[]},null)
     if (parts[3] === 'like' && method === 'PUT') { liked = !liked; return ok({liked,likesCount: liked ? 1 : 0}) }
     if (parts[3] !== 'comments') return err(404,'not found')
     const thread = comments.get(post._id) ?? []
@@ -83,6 +98,9 @@ async function fixture(page: Page) {
       const comment = {_id:`new-${++createdCommentId}`,content:fields(route,'content'),commentCreator:fixtureUser,createdAt:timestamp}
       thread.unshift(comment); comments.set(post._id,thread); post.commentsCount=thread.length; return ok({comment})
     }
+    if (parts[5] === 'replies' && method === 'GET') return ok({replies},null)
+    if (parts[5] === 'replies' && method === 'POST') {replies.push({_id:'reply1',content:fields(route,'content'),commentCreator:fixtureUser,createdAt:timestamp});return ok({reply:replies[0]})}
+    if (parts[5] === 'like' && method === 'PUT') {liked=!liked;return ok({liked,likesCount:liked?1:0})}
     const comment = thread.find(c => c._id === parts[4]); if (!comment) return err(404,'not found')
     if (method === 'PUT') { expect(comment.commentCreator._id).toBe('me');comment.content=fields(route,'content');return ok({comment}) }
     if (method === 'DELETE') { thread.splice(thread.indexOf(comment),1); post.commentsCount=thread.length;return ok() }
@@ -193,4 +211,24 @@ test('language switches persist through route changes and reload; desktop screen
       await page.screenshot({path:screenshotPath(`${title}-en-desktop`)})
     }
   }
+})
+
+
+test('saved posts, repost, likes list, replies, people, notices and profile image', async ({page}) => {
+  await fixture(page); await english(page); await page.goto('/#/login'); await login(page)
+  const post=page.getByRole('article').filter({hasText:'من وسط البلد النهارده.'})
+  const save=post.getByRole('button',{name:'Save post'}); await save.click(); await expect(save).toHaveAttribute('aria-pressed','true')
+  await page.getByRole('button',{name:'Saved',exact:true}).click(); await expect(post).toBeVisible()
+  await post.getByRole('button',{name:'Repost',exact:true}).click(); await post.getByRole('textbox',{name:'Add a note (optional)'}).fill('A short note')
+  await post.locator('form').getByRole('button',{name:'Repost'}).click(); await expect(post.getByText('Reposted')).toBeVisible()
+  await post.getByRole('button',{name:/^Like /}).click(); await post.getByRole('button',{name:'See likes'}).click(); await expect(post.getByRole('link',{name:'منى عادل'})).toBeVisible()
+  await post.getByRole('link',{name:/Comments/}).click(); const comment=page.getByRole('listitem').filter({hasText:'الصورة دي من فين؟'})
+  await comment.getByRole('button',{name:'Replies'}).click(); await comment.getByRole('textbox',{name:'Reply'}).fill('A reply from the test')
+  await comment.getByRole('button',{name:'Reply',exact:true}).click(); await expect(page.getByText('A reply from the test')).toBeVisible()
+  await page.getByRole('navigation').getByRole('link',{name:'People'}).click(); await page.getByRole('link',{name:'نورا حسن'}).click()
+  await page.getByRole('button',{name:'Follow',exact:true}).click(); await expect(page.getByRole('button',{name:'Unfollow'})).toBeVisible()
+  await page.getByRole('navigation').getByRole('link',{name:'Notifications'}).click(); await expect(page.getByRole('heading',{name:'Notifications (1)'})).toBeVisible()
+  await page.getByRole('button',{name:'Mark all as read'}).click(); await expect(page.getByRole('heading',{name:'Notifications',exact:true})).toBeVisible()
+  await page.getByRole('navigation').getByRole('link',{name:'Your profile'}).click(); await page.getByLabel('Change profile photo').setInputFiles(resolve('tests/courtyard.jpg'))
+  await page.getByRole('button',{name:'Save changes'}).click(); await expect(page.getByText('Profile photo updated.')).toBeVisible()
 })
