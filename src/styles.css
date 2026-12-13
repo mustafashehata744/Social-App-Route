@@ -176,3 +176,8 @@ time { color: var(--muted); font-size: .77rem; }
   .post-tools { gap: .45rem; }
   .profile-grid a { padding: .5rem; }
 }
+
+.post-reactions,.comment-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .85rem; }
+.like-button { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .2rem; min-height: 38px; border: 0; color: var(--muted); background: transparent; font-size: .85rem; }
+.like-button[aria-pressed=true] { color: var(--accent); }
+.like-button:hover { color: var(--accent-dark); }

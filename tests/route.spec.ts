@@ -25,6 +25,7 @@ async function fixture(page: Page) {
   let createdPostId = 0
   let createdCommentId = 0
   let failFeed = false
+  let liked = false
   const posts: Post[] = [
     {_id:'courtyard',user:other,body:'من وسط البلد النهارده. النور نازل على السلم بشكل حلو.',image,commentsCount:11,createdAt:timestamp},
     {_id:'notes',user:fixtureUser,body:'بقالي فترة بجرّب أصوّر الشارع الصبح. الشارع بيبقى هادي أوي قبل ما المحلات تفتح.',commentsCount:0,createdAt:timestamp},
@@ -74,6 +75,7 @@ async function fixture(page: Page) {
       if (method === 'PUT') {post.body=fields(route,'body');return ok({post})}
       if (method === 'DELETE') {posts.splice(posts.indexOf(post),1);return ok()}
     }
+    if (parts[3] === 'like' && method === 'PUT') { liked = !liked; return ok({liked,likesCount: liked ? 1 : 0}) }
     if (parts[3] !== 'comments') return err(404,'not found')
     const thread = comments.get(post._id) ?? []
     if (parts.length === 4 && method === 'GET') return ok({comments:thread.slice((pageNum-1)*10,pageNum*10)},thread.length>pageNum*10?pageNum+1:null)
@@ -121,6 +123,7 @@ test('signup, feed paging, post/comment CRUD, profile and password rotation', as
   await page.getByRole('article').getByRole('button',{name:'Delete'}).click(); await page.getByRole('dialog').getByRole('button',{name:'Delete'}).click()
   await expect(page.getByRole('heading',{name:'Posts',exact:true})).toBeVisible(); await expect(page.getByText('Updated in the browser test')).toHaveCount(0)
   const foreign = page.getByRole('article').filter({hasText:'من وسط البلد النهارده.'}); await expect(foreign.getByRole('button',{name:'Edit'})).toHaveCount(0)
+  const like = foreign.getByRole('button',{name:'Like',exact:true}); await like.click(); await expect(like).toHaveAttribute('aria-pressed','true'); await like.click(); await expect(like).toHaveAttribute('aria-pressed','false')
   await foreign.getByRole('link',{name:/Comments/}).click(); await page.getByRole('button',{name:'Load more'}).click(); await expect(page.getByText('تعليق 11')).toBeVisible()
   await page.getByRole('navigation').getByRole('link',{name:'Your profile'}).click(); await expect(page.getByRole('heading',{name:'منى عادل'})).toBeVisible()
   await page.getByRole('navigation').getByRole('link',{name:'Change password'}).click(); await page.getByLabel('Current password').fill(testPassword)

@@ -2,8 +2,9 @@ const base = 'https://route-posts.routemisr.com'
 export const sessionKey = 'saha.session'
 
 export type User = { _id: string; name: string; username?: string; photo?: string; email?: string; createdAt?: string }
-export type Post = { _id: string; user?: User; body?: string; image?: string; createdAt?: string; commentsCount?: number; comments?: unknown[] }
-export type Comment = { _id: string; commentCreator?: User; content?: string; image?: string; createdAt?: string }
+export type Likes = { likes?: (string | { _id: string })[]; likesCount?: number }
+export type Post = Likes & { _id: string; user?: User; body?: string; image?: string; createdAt?: string; commentsCount?: number; comments?: unknown[] }
+export type Comment = Likes & { _id: string; commentCreator?: User; content?: string; image?: string; createdAt?: string }
 type Result<T> = { success: boolean; message?: string; errors?: unknown; data: T; meta?: { pagination?: { nextPage?: number | null } } }
 export type Page<T> = { items: T[]; next: number | null }
 export class ApiError extends Error {

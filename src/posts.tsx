@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Grid2X2, ImagePlus, MessageCircle, LockKeyhole, Plus, ArrowLeft, FileText } from 'lucide-react'
+import { Grid2X2, Heart, ImagePlus, MessageCircle, LockKeyhole, Plus, ArrowLeft, FileText } from 'lucide-react'
 import { commentPath, commentsPath, getComments, getPosts, httpsImage, messageBody, postPath, request } from './api'
-import type { Comment, Page, Post } from './api'
+import type { Comment, Likes, Page, Post } from './api'
 import { Avatar, Confirm, Empty, ErrorBox, Loading, Media, Stamp } from './ui'
 import { useSession } from './session'
 import type { Copy, Lang } from './words'
@@ -82,6 +82,24 @@ function Composer({ w, initial = '', editing = false, kind, save, cancel }: { w:
     </div>
   </form>
 }
+function LikeButton({ record, path, w, lang }: Localized & { record: Likes; path: string }) {
+  const { user, token } = useSession()
+  const initialLiked = (record.likes ?? []).some(like => (typeof like === 'string' ? like : like._id) === user?._id)
+  const initialCount = record.likesCount ?? record.likes?.length ?? 0
+  const [value, setValue] = useState<{ liked: boolean; count: number }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+  const { liked, count } = value ?? { liked: initialLiked, count: initialCount }
+  async function toggle() {
+    setBusy(true); setError(null)
+    try {
+      const response = await request<{ liked?: boolean; likesCount?: number }>(`${path}/like`, { token, method: 'PUT' })
+      const nextLiked = response.data?.liked ?? !liked
+      setValue({ liked: nextLiked, count: response.data?.likesCount ?? Math.max(0, count + (nextLiked === liked ? 0 : nextLiked ? 1 : -1)) })
+    } catch (e) { setError(e) } finally { setBusy(false) }
+  }
+  return <><button className="like-button" type="button" aria-pressed={liked} aria-label={w.like} title={liked ? w.unlike : w.like} disabled={busy} onClick={toggle}><Heart size={19} fill={liked ? 'currentColor' : 'none'} aria-hidden="true"/><span>{new Intl.NumberFormat(lang).format(count)}</span></button><ErrorBox error={error} w={w}/></>
+}
 function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized & { post: Post; detail?: boolean; changed: () => void; deleted: () => void }) {
   const { token,user } = useSession()
   const [edit,setEdit] = useState(false)
@@ -103,7 +121,7 @@ function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized
       const body = messageBody('body',text,file); if (!text.trim()) body.set('body','')
       await request(postPath(post._id), { token, method:'PUT', body }); setEdit(false); changed()
     }}/> : <><Media src={post.image} alt={w.postImage}/>{post.body && <p className="post-text" dir="auto">{post.body}</p>}</>}
-    {!detail && <Link className="comment-link" to={`/posts/${encodeURIComponent(post._id)}`}><MessageCircle size={19} aria-hidden="true"/>{w.comments}<span>{new Intl.NumberFormat(lang).format(post.commentsCount ?? post.comments?.length ?? 0)}</span></Link>}
+    <div className="post-reactions"><LikeButton record={post} path={postPath(post._id)} w={w} lang={lang}/>{!detail && <Link className="comment-link" to={`/posts/${encodeURIComponent(post._id)}`}><MessageCircle size={19} aria-hidden="true"/>{w.comments}<span>{new Intl.NumberFormat(lang).format(post.commentsCount ?? post.comments?.length ?? 0)}</span></Link>}</div>
     {confirm && <Confirm title={w.deletePost} w={w} busy={deleting} error={error} onCancel={() => setConfirm(false)} onConfirm={remove}/>}
   </article>
 }
@@ -136,7 +154,7 @@ function CommentItem({ w, lang, comment, post, changed }: Localized & { comment:
   }
   return <li className="comment"><Avatar user={comment.commentCreator}/><div className="comment-body"><div className="comment-meta"><strong><bdi>{comment.commentCreator?.name || w.unknown}</bdi></strong><Stamp value={comment.createdAt} lang={lang}/></div>
     {edit ? <Composer w={w} initial={comment.content} kind="comment" editing cancel={() => setEdit(false)} save={async text => {await request(path,{token,method:'PUT',body:messageBody('content',text)}); setEdit(false);changed()}}/> : <><p dir="auto">{comment.content}</p><Media src={comment.image} alt={w.commentImage}/></>}
-    {!edit && canDelete && <div className="comment-actions">{mine && <button className="text-button" onClick={() => setEdit(true)}>{w.edit}</button>}<button className="text-button deletion" onClick={() => {setError(null);setConfirm(true)}}>{w.delete}</button></div>}
+    {!edit && <div className="comment-actions"><LikeButton record={comment} path={path} w={w} lang={lang}/>{canDelete && <>{mine && <button className="text-button" onClick={() => setEdit(true)}>{w.edit}</button>}<button className="text-button deletion" onClick={() => {setError(null);setConfirm(true)}}>{w.delete}</button></>}</div>}
     {confirm && <Confirm title={w.deleteComment} w={w} busy={busy} error={error} onCancel={() => setConfirm(false)} onConfirm={remove}/>}
   </div></li>
 }
