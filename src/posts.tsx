@@ -98,7 +98,7 @@ function LikeButton({ record, path, w, lang }: Localized & { record: Likes; path
       setValue({ liked: nextLiked, count: response.data?.likesCount ?? Math.max(0, count + (nextLiked === liked ? 0 : nextLiked ? 1 : -1)) })
     } catch (e) { setError(e) } finally { setBusy(false) }
   }
-  return <><button className="like-button" type="button" aria-pressed={liked} aria-label={w.like} title={liked ? w.unlike : w.like} disabled={busy} onClick={toggle}><Heart size={19} fill={liked ? 'currentColor' : 'none'} aria-hidden="true"/><span>{new Intl.NumberFormat(lang).format(count)}</span></button><ErrorBox error={error} w={w}/></>
+  return <><button className="like-button" type="button" aria-pressed={liked} aria-label={`${w.like} ${new Intl.NumberFormat(lang).format(count)}`} title={liked ? w.unlike : w.like} disabled={busy} onClick={toggle}><Heart size={19} fill={liked ? 'currentColor' : 'none'} aria-hidden="true"/><span>{new Intl.NumberFormat(lang).format(count)}</span></button><ErrorBox error={error} w={w}/></>
 }
 function PostItem({ post, w, lang, detail = false, changed, deleted }: Localized & { post: Post; detail?: boolean; changed: () => void; deleted: () => void }) {
   const { token,user } = useSession()

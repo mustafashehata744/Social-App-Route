@@ -123,7 +123,7 @@ test('signup, feed paging, post/comment CRUD, profile and password rotation', as
   await page.getByRole('article').getByRole('button',{name:'Delete'}).click(); await page.getByRole('dialog').getByRole('button',{name:'Delete'}).click()
   await expect(page.getByRole('heading',{name:'Posts',exact:true})).toBeVisible(); await expect(page.getByText('Updated in the browser test')).toHaveCount(0)
   const foreign = page.getByRole('article').filter({hasText:'من وسط البلد النهارده.'}); await expect(foreign.getByRole('button',{name:'Edit'})).toHaveCount(0)
-  const like = foreign.getByRole('button',{name:'Like',exact:true}); await like.click(); await expect(like).toHaveAttribute('aria-pressed','true'); await like.click(); await expect(like).toHaveAttribute('aria-pressed','false')
+  const like = foreign.getByRole('button',{name:/^Like \d/}); await like.click(); await expect(like).toHaveAttribute('aria-pressed','true'); await like.click(); await expect(like).toHaveAttribute('aria-pressed','false')
   await foreign.getByRole('link',{name:/Comments/}).click(); await page.getByRole('button',{name:'Load more'}).click(); await expect(page.getByText('تعليق 11')).toBeVisible()
   await page.getByRole('navigation').getByRole('link',{name:'Your profile'}).click(); await expect(page.getByRole('heading',{name:'منى عادل'})).toBeVisible()
   await page.getByRole('navigation').getByRole('link',{name:'Change password'}).click(); await page.getByLabel('Current password').fill(testPassword)
