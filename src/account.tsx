@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowUpRight, Languages, MessageCircle, Image, Aperture } from 'lucide-react'
+import { ThemeControl } from './theme'
 import { request } from './api'
 import { useSession } from './session'
 import type { AuthPayload } from './session'
@@ -32,8 +33,9 @@ export function AuthPage({ mode, lang, w, toggle }: { mode:'login'|'signup'; lan
     const rePassword = value(fields, 'rePassword')
     if (signup && !passwordRules.test(password)) { setFieldError(w.passwordHint); return }
     if (signup && password !== rePassword) { setFieldError(w.mismatch); return }
-    const base = { email: value(fields, 'email').trim(), password }
-    const body = signup ? { ...base, name: value(fields,'name').trim(), username: value(fields,'username').trim(), dateOfBirth: value(fields,'dateOfBirth'), gender:value(fields,'gender'), rePassword } : base
+    const email = value(fields, 'email').trim()
+    const login = value(fields, 'login').trim()
+    const body = signup ? { email, password, name: value(fields,'name').trim(), username: value(fields,'username').trim(), dateOfBirth: value(fields,'dateOfBirth'), gender:value(fields,'gender'), rePassword } : { login, password }
     setBusy(true)
     try {
       const result = await request<AuthPayload>(signup ? '/users/signup' : '/users/signin', { method:'POST', body })
@@ -43,24 +45,24 @@ export function AuthPage({ mode, lang, w, toggle }: { mode:'login'|'signup'; lan
   }
   return <div className="guest">
     <a className="skip" href="#main" onClick={e => {e.preventDefault(); document.getElementById('main')?.focus()}}>{w.skip}</a>
-    <header className="guest-header"><Wordmark w={w}/><LanguageButton lang={lang} w={w} toggle={toggle}/></header>
+    <header className="guest-header"><Wordmark w={w}/><div className="top-tools"><LanguageButton lang={lang} w={w} toggle={toggle}/><ThemeControl w={w}/></div></header>
     <main id="main" tabIndex={-1} className="auth-layout">
       <section className="auth-form"><h1>{signup ? w.signup : w.login}</h1>
         {expired && !signup && <p className="message" role="status">{w.expired}</p>}
         <form className="form" onSubmit={submit}>
-          {signup && <div className="field-pair"><Field label={w.name}><input name="name" required minLength={2} maxLength={60} autoComplete="name" /></Field><Field label={w.username}><input name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" autoComplete="username" dir="ltr" /></Field></div>}
-          <Field label={w.email}><input type="email" name="email" required autoComplete={signup ? 'email' : 'username'} dir="ltr" /></Field>
-          {signup && <div className="field-pair"><Field label={w.birth}><input type="date" name="dateOfBirth" min={minDate} max={new Date().toISOString().slice(0,10)} autoComplete="bday" required /></Field><Field label={w.gender}><select name="gender" required defaultValue=""><option value="" disabled>{w.choose}</option><option value="female">{w.female}</option><option value="male">{w.male}</option></select></Field></div>}
-          <Field label={w.password}><input type="password" name="password" autoComplete={signup ? 'new-password' : 'current-password'} aria-describedby={signup ? 'password-hint' : undefined} required dir="ltr" /></Field>
-          {signup && <><p className="hint" id="password-hint">{w.passwordHint}</p><Field label={w.confirm}><input type="password" name="rePassword" autoComplete="new-password" required dir="ltr" /></Field></>}
+          {signup && <div className="field-pair"><Field label={w.name}><input name="name" required minLength={2} maxLength={60} autoComplete="name" placeholder={w.nameExample}/></Field><Field label={w.username}><input name="username" required minLength={3} maxLength={30} pattern="[A-Za-z0-9_]+" autoComplete="username" dir="ltr" placeholder={w.userExample}/></Field></div>}
+          <Field label={signup ? w.email : w.identifier}><input type={signup ? "email" : "text"} name={signup ? "email" : "login"} required autoComplete={signup ? "email" : "username"} autoCapitalize="none" spellCheck={false} placeholder="mona@example.com" dir="ltr" /></Field>
+          {signup && <div className="field-pair"><Field label={w.birth}><input type="date" name="dateOfBirth" min={minDate} max={new Date().toISOString().slice(0,10)} autoComplete="bday" aria-describedby="date-example" required /><small id="date-example" className="field-example">{w.dateExample}</small></Field><Field label={w.gender}><select name="gender" required defaultValue=""><option value="" disabled>{w.genderExample}</option><option value="female">{w.female}</option><option value="male">{w.male}</option></select></Field></div>}
+          <Field label={w.password}><input type="password" name="password" autoComplete={signup ? 'new-password' : 'current-password'} aria-describedby={signup ? 'password-hint' : undefined} placeholder={signup ? w.passwordExample : undefined} required dir="ltr" /></Field>
+          {signup && <><p className="hint" id="password-hint">{w.passwordHint}</p><Field label={w.confirm}><input type="password" name="rePassword" autoComplete="new-password" placeholder={w.passwordExample} required dir="ltr" /></Field></>}
           {fieldError && <p className="message problem" role="alert">{fieldError}</p>}
           <ErrorBox error={error} w={w} login={!signup} />
           <button className="primary auth-submit" disabled={busy}>{busy ? w.saving : signup ? w.signup : w.login}<ArrowUpRight size={17} aria-hidden="true" /></button>
         </form>
-        <div className="switch-account">{signup ? w.haveAccount : w.needAccount} <Link to={signup ? '/login' : '/signup'} state={location.state}>{signup ? w.login : w.signup}</Link></div>
-        <p className="mobile-privacy muted">{w.training}</p>
+        <div className="switch-account"><Link to={signup ? '/login' : '/signup'} state={location.state}>{signup ? `${w.haveAccount} ${w.login}` : w.createNow}</Link></div>
+        {!signup && <p className="copyright muted">{w.copyright}</p>}
       </section>
-      <aside className="auth-side"><div className="side-note"><h2>{w.sideTitle}</h2><p>{w.sideText}</p></div><div className="auth-drawing" aria-hidden="true"><div className="drawing-top"><span/><span/><span/></div><div className="drawing-grid"><div><Image size={64} strokeWidth={1.25}/></div><div><Aperture size={28} strokeWidth={1.35}/></div><div><MessageCircle size={34} strokeWidth={1.35}/></div></div><div className="drawing-lines"><span/><span/></div></div><p className="training">{w.training}</p></aside>
+      <aside className="auth-side"><div className="side-note"><h2>{w.sideTitle}</h2><p>{w.sideText}</p></div><div className="auth-drawing" aria-hidden="true"><div className="drawing-top"><span/><span/><span/></div><div className="drawing-grid"><div><Image size={64} strokeWidth={1.25}/></div><div><Aperture size={28} strokeWidth={1.35}/></div><div><MessageCircle size={34} strokeWidth={1.35}/></div></div><div className="drawing-lines"><span/><span/></div></div></aside>
     </main>
   </div>
 }

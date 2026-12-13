@@ -21,7 +21,7 @@ export function usePages<T extends { _id: string }>(read: (page: number, signal:
     finally { if (!controller.signal.aborted) setLoading(false) }
   }, [read])
   useEffect(() => { void load(); return () => call.current?.abort() }, [load])
-  return { items, next, loading, error, load }
+  return { items, next, loading, error, load, setItems }
 }
 export function More({ w, next, loading, load }: { w: Copy; next: number | null; loading: boolean; load: (page: number) => void }) {
   return next ? <button className="secondary more" disabled={loading} onClick={() => load(next)}>{loading ? w.loading : w.loadMore}</button> : null

@@ -1,4 +1,4 @@
-# Saha | ساحة
+# Nexora
 
 A small React front end for the Route Posts course assignment. Sign up, log in, scroll through posts, then open one to read or add a comment. Your profile shows your own posts in a three-column grid. Use a test account: the feed is shared with other Route students and any public post can show in their projects, too.
 
@@ -24,7 +24,7 @@ The app calls the real [Route Posts API](https://route-posts.routemisr.com/). Th
 
 ## Where to change things
 
-`src/styles.css` starts with the colors. `--accent` and `--accent-dark` control the green. I kept the lines between posts instead of putting a heavy card around each one. The profile grid shows a short text preview when a post doesn't have a photo. `src/words.ts` holds Arabic and English labels. `src/api.ts` is the one place that talks to the backend. See the [endpoint notes](docs/api.md) for the paths and shapes.
+`src/brand.ts` sets the name. `src/styles.css` starts with the colors. `--accent` and `--accent-dark` control the green. I kept the lines between posts instead of putting a heavy card around each one. The profile grid shows a short text preview when a post doesn't have a photo. `src/words.ts` holds Arabic and English labels. `src/api.ts` is the one place that talks to the backend. See the [endpoint notes](docs/api.md) for the paths and shapes.
 
 Two things to look at in the code: the feed response includes a comment preview, so the post page asks for the full comments separately. Also, when changing a password, Route gives you a new token and the next request needs to use it.
 

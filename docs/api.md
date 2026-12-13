@@ -4,7 +4,7 @@ Sources: [Route Posts](https://route-posts.routemisr.com/route-posts), [official
 
 | Flow | Method and path | Request / response fields used |
 |---|---|---|
-| Sign up | `POST /users/signup` | JSON: `name`, optional `username` (required in Saha’s form), `email`, `dateOfBirth` (`YYYY-MM-DD`), `gender` (`male` or `female`), `password`, `rePassword`. Returns `data.token`, `data.user`. |
+| Sign up | `POST /users/signup` | JSON: `name`, optional `username` (required in Nexora’s form), `email`, `dateOfBirth` (`YYYY-MM-DD`), `gender` (`male` or `female`), `password`, `rePassword`. Returns `data.token`, `data.user`. |
 | Sign in | `POST /users/signin` | JSON: `email`, `password`. Returns `data.token`, `data.user`. |
 | Profile | `GET /users/profile-data` | `data.user`. |
 | My posts | `GET /posts/feed?only=me&page=1&limit=12` | `data.posts`, `meta.pagination`. |
@@ -19,9 +19,9 @@ Sources: [Route Posts](https://route-posts.routemisr.com/route-posts), [official
 
 ## Contracts and decisions
 
-- Send `Authorization: Bearer <token>` only for requests to the API that require it. Saha stores the token for the current tab session, never stores passwords, and clears the token on an authenticated request's 401. Session storage is accessible to scripts on the same origin, so don't reuse this as production authentication architecture.
+- Send `Authorization: Bearer <token>` only for requests to the API that require it. Nexora stores the token for the current tab session, never stores passwords, and clears the token on an authenticated request's 401. Session storage is accessible to scripts on the same origin, so don't reuse this as production authentication architecture.
 - Success wraps payloads in `{ success, message, data, meta? }`. Official docs show error lists, but the real missing-token 401 returned `{ success: false, message: "token not provided", errors: "token not provided" }`. Treat non-2xx, explicit failures, and network errors separately. Server validation text is shown next to a localized explanation.
-- Route's demo follows `meta.pagination.nextPage` for numbered pages. Saha appends explicit “Load more” pages and deduplicates by `_id`. IDs are opaque strings and URL-encoded.
+- Route's demo follows `meta.pagination.nextPage` for numbered pages. Nexora appends explicit “Load more” pages and deduplicates by `_id`. IDs are opaque strings and URL-encoded.
 - React renders posts as plain text. Images must use HTTPS. Image posting is optional; threaded replies, likes, following, and notifications are listed in the additional feature table below.
 
 ## What was verified
