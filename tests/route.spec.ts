@@ -127,7 +127,11 @@ test('signup, feed paging, post/comment CRUD, profile and password rotation', as
   await page.getByLabel('Email').fill('mona@example.com'); await page.getByLabel('Date of birth').fill('2000-01-01'); await page.getByLabel('Gender').selectOption('female')
   await page.getByLabel('Password',{exact:true}).fill(testPassword); await page.getByLabel('Confirm password').fill(testPassword)
   await page.getByRole('button',{name:'Create account'}).click(); await expect(page.getByRole('heading',{name:'Posts',exact:true})).toBeVisible()
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await expect(page.getByText('حكاية المبنى ده بدأت بسؤال بواب العمارة.')).toBeVisible()
+  await expect(page.locator('.feed-posts article').nth(2)).toBeVisible()
+  await expect(async () => {
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await expect(page.getByText('حكاية المبنى ده بدأت بسؤال بواب العمارة.')).toBeVisible({timeout:300})
+  }).toPass({timeout:8000})
   await page.getByRole('button',{name:'New post'}).click(); await page.getByLabel('Post text').fill('Post from the browser test'); await page.getByRole('button',{name:'Publish'}).click()
   const owns = page.getByRole('article').filter({hasText:'Post from the browser test'}); await expect(owns).toBeVisible(); await owns.getByRole('button',{name:'Edit'}).click()
   await page.getByLabel('Post text').fill('Updated in the browser test'); await page.getByRole('button',{name:'Save changes'}).click()
