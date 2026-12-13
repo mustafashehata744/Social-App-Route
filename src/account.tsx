@@ -57,7 +57,7 @@ export function AuthPage({ mode, lang, w, toggle }: { mode:'login'|'signup'; lan
           {signup && <><p className="hint" id="password-hint">{w.passwordHint}</p><Field label={w.confirm}><input type="password" name="rePassword" autoComplete="new-password" placeholder={w.passwordExample} required dir="ltr" /></Field></>}
           {fieldError && <p className="message problem" role="alert">{fieldError}</p>}
           <ErrorBox error={error} w={w} login={!signup} />
-          <button className="primary auth-submit" disabled={busy}>{busy ? w.saving : signup ? w.signup : w.login}<ArrowUpRight size={17} aria-hidden="true" /></button>
+          <button className="primary auth-submit" disabled={busy}>{busy ? (signup ? w.saving : w.signingIn) : signup ? w.signup : w.login}<ArrowUpRight size={17} aria-hidden="true" /></button>
         </form>
         <div className="switch-account"><Link to={signup ? '/login' : '/signup'} state={location.state}>{signup ? `${w.haveAccount} ${w.login}` : w.createNow}</Link></div>
         {!signup && <p className="copyright muted">{w.copyright.split(" © ")[0]} <bdi dir="ltr">© {w.copyright.split(" © ")[1]}</bdi></p>}

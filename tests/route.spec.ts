@@ -255,3 +255,21 @@ test('feed return keeps position; menu, pull refresh and theme work at 360px',as
   await post.getByLabel('Post options').click();await post.getByRole('button',{name:'Hide post'}).click();await expect(post).toHaveCount(0)
   await page.getByLabel('Theme',{exact:true}).click();await page.getByRole('button',{name:'Dark',exact:true}).click();await accessible(page)
 })
+
+
+test('Arabic login uses تسجيل while the request is pending', async ({page}) => {
+  let unblock = () => {}
+  const pending = new Promise<void>(resolve => { unblock = resolve })
+  await page.route(`${API}/users/signin`, async route => {
+    await pending
+    await route.fulfill({status:401, json:{success:false, message:'invalid test login'}})
+  })
+  try {
+    await page.goto('/#/login')
+    await page.getByLabel('البريد الإلكتروني أو رقم الهاتف').fill('ahmed@example.com')
+    await page.getByLabel('كلمة السر', {exact:true}).fill(testPassword)
+    await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).click()
+    await expect(page.getByRole('button',{name:'تسجيل',exact:true})).toBeDisabled()
+  } finally { unblock() }
+  await expect(page.getByRole('button',{name:'تسجيل الدخول',exact:true})).toBeEnabled()
+})
